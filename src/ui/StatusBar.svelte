@@ -1,6 +1,6 @@
 <script>
   // Small readout over the picture: link state, resolution, fps, recording time, signal.
-  let { status, size, fps, recSeconds, signal } = $props();
+  let { status, size, fps, recSeconds, signal, flightSeconds = null } = $props();
 
   const label = { idle: 'Sin conectar', opening: 'Conectando…', live: 'En directo', lost: 'Desconectada', error: 'Error' };
   const clock = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
@@ -13,6 +13,7 @@
     <span class="chip">{fps} fps</span>
     {#if signal === false}<span class="chip warn">Sin señal</span>{/if}
   {/if}
+  {#if flightSeconds !== null}<span class="chip">⏱ {clock(flightSeconds)}</span>{/if}
   {#if recSeconds !== null}<span class="chip rec"><i class="dot rec"></i>REC {clock(recSeconds)}</span>{/if}
 </div>
 

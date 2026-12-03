@@ -2,7 +2,8 @@
   // All settings in one collapsible panel.
   import Icon from './Icon.svelte';
 
-  let { prefs = $bindable(), cameras, live, recording, canRecord, onrefresh, onrecord, onsnapshot, onclose, onreset } = $props();
+  let { prefs = $bindable(), cameras, live, recording, canRecord, onrefresh, onrecord, onsnapshot, onclose, onreset,
+    canDeinterlace = false, replaySeconds = 0, onreplay = null } = $props();
 </script>
 
 <aside class="panel" aria-label="Ajustes">
@@ -47,6 +48,8 @@
       <button aria-pressed={prefs.fit === 'fill'} onclick={() => (prefs.fit = 'fill')}>Estirar</button>
     </div>
     <label class="check"><input type="checkbox" bind:checked={prefs.noSignalAlert} /> Avisar si no hay señal</label>
+    <label class="check"><input type="checkbox" bind:checked={prefs.freezeOnLoss} /> Congelar la última imagen al perder la señal</label>
+    <label class="check"><input type="checkbox" bind:checked={prefs.flightTimer} /> Cronómetro de vuelo</label>
   </section>
 
   <section>
@@ -74,11 +77,30 @@
       <button disabled={!live} onclick={onsnapshot}><Icon name="snap" /> Captura</button>
     </div>
     <p class="hint">Se guardan en Descargas. Brillo y contraste no se aplican a la grabación.</p>
+    <label class="check"><input type="checkbox" bind:checked={prefs.replay} disabled={!canRecord} /> Repetición instantánea</label>
+    {#if prefs.replay}
+      <button disabled={!onreplay} onclick={onreplay}><Icon name="replay" /> Guardar últimos {replaySeconds} s</button>
+      <p class="hint">Guarda siempre entre 30 y 60 s de lo último recibido. Usa algo más de CPU.</p>
+    {/if}
   </section>
+
+  {#if canDeinterlace}
+    <section>
+      <h3>Experimental</h3>
+      <label class="check"><input type="checkbox" bind:checked={prefs.deinterlace} /> 50/60 imágenes por segundo (separar campos)</label>
+      {#if prefs.deinterlace}
+        <div class="seg" role="group" aria-label="Orden de campos">
+          <button aria-pressed={prefs.fieldOrder === 'top'} onclick={() => (prefs.fieldOrder = 'top')}>Superior primero</button>
+          <button aria-pressed={prefs.fieldOrder === 'bottom'} onclick={() => (prefs.fieldOrder = 'bottom')}>Inferior primero</button>
+        </div>
+        <p class="hint">Para capturadoras analógicas. Si el movimiento tiembla, cambia el orden. No se usa en modo gafas.</p>
+      {/if}
+    </section>
+  {/if}
 
   <section>
     <h3>Atajos</h3>
-    <p class="hint">M menú · F pantalla completa · R grabar · S captura · G gafas</p>
+    <p class="hint">M menú · F pantalla completa · R grabar · S captura · B repetición · P imagen flotante · G gafas</p>
     <button onclick={onreset}>Restablecer ajustes</button>
   </section>
 

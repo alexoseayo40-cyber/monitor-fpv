@@ -1,14 +1,20 @@
 <script>
-  // The picture: aspect ratio, fit mode, picture adjustments and goggles (two side-by-side) mode.
-  let { stream, prefs, onvideo } = $props();
+  // The picture: aspect ratio, fit mode, picture adjustments, goggles (side-by-side) mode,
+  // experimental deinterlacing and the frozen last good frame.
+  import { createDeinterlacer } from '../lib/deinterlace.js';
+
+  let { stream, prefs, onvideo, frozen = null, deinterlace = false } = $props();
 
   let main = $state(null);
   let second = $state(null);
+  let glCanvas = $state(null);
+  let freezeBox = $state(null);
 
   const ratio = $derived(prefs.aspect === '16:9' ? 16 / 9 : 4 / 3);
   const filter = $derived(
     `brightness(${prefs.brightness}%) contrast(${prefs.contrast}%) saturate(${prefs.saturation}%)`
   );
+  const useGl = $derived(deinterlace && !prefs.goggles);
 
   $effect(() => {
     if (main && main.srcObject !== stream) main.srcObject = stream ?? null;
@@ -16,6 +22,28 @@
   });
 
   $effect(() => onvideo?.(main));
+
+  // One WebGL deinterlacer per canvas, released with it; it follows the main video while shown.
+  let dl = $state.raw(null);
+  $effect(() => {
+    if (!glCanvas) return;
+    const d = createDeinterlacer(glCanvas);
+    dl = d;
+    return () => {
+      d?.destroy();
+      dl = null;
+    };
+  });
+  $effect(() => {
+    if (!dl || !main) return;
+    return dl.run(main, prefs.fieldOrder !== 'bottom');
+  });
+
+  // Show the frozen frame (a canvas owned by the app) on top of the live picture.
+  $effect(() => {
+    if (!freezeBox) return;
+    freezeBox.replaceChildren(...(frozen ? [frozen] : []));
+  });
 </script>
 
 <div class="stage" class:goggles={prefs.goggles} style:--ar={ratio} style:--filter={filter}>
@@ -29,6 +57,7 @@
         >
           {#if side === -1}
             <video bind:this={main} autoplay playsinline muted></video>
+            <div class="layer" bind:this={freezeBox}></div>
           {:else}
             <video bind:this={second} autoplay playsinline muted></video>
           {/if}
@@ -37,7 +66,9 @@
     {/each}
   {:else}
     <div class="frame {prefs.fit}">
-      <video bind:this={main} autoplay playsinline muted></video>
+      <video bind:this={main} autoplay playsinline muted class:hidden={useGl}></video>
+      {#if useGl}<canvas class="gl" bind:this={glCanvas}></canvas>{/if}
+      <div class="layer" bind:this={freezeBox}></div>
     </div>
   {/if}
 </div>
@@ -66,7 +97,7 @@
   .frame.cover { width: max(100cqw, 100cqh * var(--ar)); }
   .frame.fill { width: 100cqw; height: 100cqh; aspect-ratio: auto; }
   .eye .frame { transform: translateX(var(--shift)) scale(var(--scale)); }
-  video {
+  video, .gl, .layer :global(canvas) {
     position: absolute;
     inset: 0;
     width: 100%;
@@ -75,4 +106,7 @@
     filter: var(--filter);
     background: #000;
   }
+  video.hidden { opacity: 0; }
+  .layer { position: absolute; inset: 0; pointer-events: none; }
+  .layer:empty { display: none; }
 </style>

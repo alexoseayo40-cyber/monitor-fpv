@@ -9,6 +9,8 @@
     supported, listCameras, pickDefault, openCamera, stopStream, describeError, createSignalProbe
   } from './lib/camera.js';
   import { recordingSupported, startRecording, stopRecording, snapshot } from './lib/recorder.js';
+  import { createReplay } from './lib/replay.js';
+  import { deinterlaceSupported } from './lib/deinterlace.js';
 
   let prefs = $state(loadPrefs());
   let cameras = $state([]);
@@ -24,8 +26,16 @@
   let recorder = $state(null);
   let recSeconds = $state(null);
   let fullscreen = $state(false);
+  let replay = $state.raw(null);
+  let replaySeconds = $state(0);
+  let frozen = $state(null); // canvas with the last good picture, shown while the signal is gone
+  let frozenAt = $state('');
+  let flightSeconds = $state(null);
+  let notice = $state('');
 
   const canRecord = recordingSupported();
+  const canPip = typeof document !== 'undefined' && !!document.pictureInPictureEnabled;
+  const canDeinterlace = deinterlaceSupported();
   const probe = createSignalProbe();
   let wakeLock = null;
   let openSeq = 0;
@@ -42,6 +52,91 @@
       if (key !== openedKey && ['live', 'lost', 'error'].includes(status)) start();
     });
   });
+
+  // Instant replay runs while the picture is live.
+  $effect(() => {
+    if (status !== 'live' || !stream || !prefs.replay || !canRecord) return;
+    let r;
+    try {
+      r = createReplay(stream);
+    } catch {
+      return;
+    }
+    replay = r;
+    return () => {
+      r.stop();
+      if (replay === r) replay = null;
+    };
+  });
+
+  function saveReplay() {
+    if (replay?.save()) flash(`Repetición guardada (${replaySeconds} s)`);
+  }
+
+  async function togglePip() {
+    try {
+      if (document.pictureInPictureElement) await document.exitPictureInPicture();
+      else if (video) await video.requestPictureInPicture();
+    } catch {
+      flash('La imagen flotante no está disponible aquí.');
+    }
+  }
+
+  let noticeTimer;
+  function flash(text) {
+    notice = text;
+    clearTimeout(noticeTimer);
+    noticeTimer = setTimeout(() => (notice = ''), 2500);
+  }
+
+  // Last good picture, refreshed while the signal is fine.
+  const lastGood = document.createElement('canvas');
+  let lastGoodAt = null;
+  function keepFrame() {
+    if (!video?.videoWidth) return;
+    if (lastGood.width !== video.videoWidth || lastGood.height !== video.videoHeight) {
+      lastGood.width = video.videoWidth;
+      lastGood.height = video.videoHeight;
+    }
+    lastGood.getContext('2d').drawImage(video, 0, 0);
+    lastGoodAt = new Date();
+  }
+
+  // Signal state with a little hysteresis: 2 bad reads (0.5 s) to call it lost.
+  let badReads = 0;
+  let flightStart = null;
+  let lostAt = null;
+  function checkSignal() {
+    if (status !== 'live') {
+      signal = null;
+    } else {
+      const ok = probe(video);
+      if (ok === true) {
+        badReads = 0;
+        signal = true;
+        keepFrame();
+      } else if (ok === false && ++badReads >= 2) {
+        signal = false;
+      }
+    }
+    const gone = status === 'lost' || (status === 'live' && signal === false);
+    const show = gone && prefs.freezeOnLoss && lastGoodAt;
+    if (show && !frozen) {
+      frozen = lastGood;
+      frozenAt = lastGoodAt.toLocaleTimeString('es-ES');
+    } else if (!show && frozen) {
+      frozen = null;
+    }
+    // Flight timer: runs while there is a picture; a gap over 5 s starts a new flight.
+    const now = Date.now();
+    if (signal === true) {
+      if (!flightStart || (lostAt && now - lostAt > 5000)) flightStart = now;
+      lostAt = null;
+      flightSeconds = Math.floor((now - flightStart) / 1000);
+    } else if (flightStart && !lostAt) {
+      lostAt = now;
+    }
+  }
 
   async function refreshCameras() {
     try {
@@ -159,6 +254,8 @@
     else if (k === 'r') toggleRec();
     else if (k === 's' && status === 'live') snapshot(video);
     else if (k === 'g') prefs.goggles = !prefs.goggles;
+    else if (k === 'b' && replay) saveReplay();
+    else if (k === 'p' && canPip) togglePip();
     else if (k === 'escape') panelOpen = false;
     else return;
     poke();
@@ -197,9 +294,10 @@
       fps = frames;
       frames = 0;
       if (recSeconds !== null) recSeconds++;
-      signal = status === 'live' ? probe(video) : null;
       if (stream && video?.videoWidth) size = `${video.videoWidth}×${video.videoHeight}`;
+      replaySeconds = replay?.available() ?? 0;
     }, 1000);
+    const signalTimer = setInterval(checkSignal, 250);
 
     poke();
     return () => {
@@ -207,6 +305,7 @@
       document.removeEventListener('fullscreenchange', onFs);
       document.removeEventListener('visibilitychange', onVis);
       clearInterval(timer);
+      clearInterval(signalTimer);
       stopRec();
       stopStream(stream);
     };
@@ -216,10 +315,11 @@
 <svelte:window onkeydown={onKey} onpointermove={poke} onpointerdown={poke} />
 
 <main class:hide-cursor={!chromeVisible}>
-  <VideoStage {stream} {prefs} onvideo={(v) => (video = v)} />
+  <VideoStage {stream} {prefs} {frozen} deinterlace={prefs.deinterlace && canDeinterlace}
+    onvideo={(v) => (video = v)} />
 
   {#if status !== 'live'}
-    <div class="center">
+    <div class="center" class:low={!!frozen}>
       <div class="card">
         <h1>Monitor FPV</h1>
         {#if error}
@@ -235,16 +335,28 @@
       </div>
     </div>
   {:else if prefs.noSignalAlert && signal === false}
-    <div class="center nosignal">SIN SEÑAL</div>
+    <div class="center nosignal">
+      <div>SIN SEÑAL{#if frozen}<small>Última imagen · {frozenAt}</small>{/if}</div>
+    </div>
   {/if}
 
+  {#if notice}<div class="notice" role="status">{notice}</div>{/if}
+
   <div class="overlay" class:hidden={!chromeVisible}>
-    <StatusBar {status} {size} {fps} {recSeconds} {signal} />
+    <StatusBar {status} {size} {fps} {recSeconds} {signal}
+      flightSeconds={prefs.flightTimer ? flightSeconds : null} />
     <div class="actions">
       {#if status === 'live'}
         <button class="icon" class:recording={!!recorder} disabled={!canRecord} onclick={toggleRec}
           aria-label={recorder ? 'Parar grabación' : 'Grabar'}><Icon name={recorder ? 'stop' : 'rec'} /></button>
         <button class="icon" onclick={() => snapshot(video)} aria-label="Captura"><Icon name="snap" /></button>
+        {#if replay}
+          <button class="icon" onclick={saveReplay} aria-label="Guardar repetición"
+            title="Guardar los últimos {replaySeconds} s"><Icon name="replay" /></button>
+        {/if}
+        {#if canPip}
+          <button class="icon" onclick={togglePip} aria-label="Imagen flotante"><Icon name="pip" /></button>
+        {/if}
       {/if}
       <button class="icon" onclick={toggleFullscreen} aria-label="Pantalla completa">
         <Icon name={fullscreen ? 'exit' : 'full'} /></button>
@@ -264,6 +376,9 @@
       onsnapshot={() => snapshot(video)}
       onclose={() => (panelOpen = false)}
       onreset={resetPrefs}
+      {canDeinterlace}
+      {replaySeconds}
+      onreplay={replay ? saveReplay : null}
     />
   {/if}
 </main>
@@ -285,6 +400,27 @@
   .card h1 { margin: 0 0 8px; font-size: 20px; }
   .card p { color: var(--muted); line-height: 1.45; }
   .card .err { color: var(--bad); }
+  .center.low { place-items: end center; padding-bottom: 24px; }
+  .nosignal small {
+    display: block;
+    margin-top: 6px;
+    font-size: 14px;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    color: var(--text);
+    text-align: center;
+  }
+  .notice {
+    position: absolute;
+    left: 50%;
+    bottom: calc(20px + env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    padding: 8px 14px;
+    border-radius: 999px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    font-size: 14px;
+  }
   .nosignal {
     font-size: clamp(24px, 6vw, 56px);
     font-weight: 700;

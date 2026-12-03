@@ -13,7 +13,12 @@ export const DEFAULTS = {
   brightness: 100,
   contrast: 100,
   saturation: 100,
-  noSignalAlert: true
+  noSignalAlert: true,
+  freezeOnLoss: true, // keep the last good picture on screen when the signal goes
+  replay: true, // instant replay buffer (one extra video encoder)
+  flightTimer: true,
+  deinterlace: false, // experimental: 50/60 fields per second
+  fieldOrder: 'top' // 'top' | 'bottom'
 };
 
 export function loadPrefs() {

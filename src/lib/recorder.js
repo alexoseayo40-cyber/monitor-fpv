@@ -18,18 +18,18 @@ export function recordingSupported() {
   return typeof MediaRecorder !== 'undefined';
 }
 
-function pickType(withAudio) {
+export function pickType(withAudio) {
   const list = withAudio ? [...AV_TYPES, 'video/webm', 'video/mp4'] : TYPES;
   return list.find((t) => MediaRecorder.isTypeSupported?.(t)) || '';
 }
 
-function stamp() {
+export function stamp() {
   const d = new Date();
   const p = (n) => String(n).padStart(2, '0');
   return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
 }
 
-function download(blob, name) {
+export function download(blob, name) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
