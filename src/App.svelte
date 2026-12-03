@@ -246,8 +246,6 @@
           aria-label={recorder ? 'Parar grabación' : 'Grabar'}><Icon name={recorder ? 'stop' : 'rec'} /></button>
         <button class="icon" onclick={() => snapshot(video)} aria-label="Captura"><Icon name="snap" /></button>
       {/if}
-      <button class="icon" aria-pressed={prefs.goggles} onclick={() => (prefs.goggles = !prefs.goggles)}
-        aria-label="Modo gafas"><Icon name="goggles" /></button>
       <button class="icon" onclick={toggleFullscreen} aria-label="Pantalla completa">
         <Icon name={fullscreen ? 'exit' : 'full'} /></button>
       <button class="icon" onclick={() => (panelOpen = !panelOpen)} aria-label="Ajustes"><Icon name="menu" /></button>

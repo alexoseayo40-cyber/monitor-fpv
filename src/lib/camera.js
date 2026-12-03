@@ -31,7 +31,7 @@ export function pickDefault(cams, savedId) {
 export async function openCamera({ deviceId, resolution, audio }) {
   const res = RESOLUTIONS[resolution];
   const video = {
-    frameRate: { ideal: 30 },
+    frameRate: { ideal: 60 }, // the device gives its best: analog grabbers 25/30, some webcams 60
     ...(deviceId ? { deviceId: { exact: deviceId } } : {}),
     ...(res ? { width: { ideal: res.width }, height: { ideal: res.height } } : {})
   };
