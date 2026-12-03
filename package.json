@@ -1,0 +1,18 @@
+{
+  "name": "monitor-fpv",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Monitor web para vídeo FPV analógico con capturadora USB UVC",
+  "license": "MIT",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "vite build",
+    "preview": "vite preview --host"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "svelte": "^5.60.0",
+    "vite": "^8.4.1"
+  }
+}
