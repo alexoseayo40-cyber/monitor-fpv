@@ -34,6 +34,10 @@
       </select>
     </label>
     <label class="check"><input type="checkbox" bind:checked={prefs.audio} /> Audio de la capturadora</label>
+    <label class="check"><input type="checkbox" bind:checked={prefs.force60} /> Forzar 60 fps (prueba)</label>
+    {#if prefs.force60}
+      <p class="hint">Pide el modo de 60 fps de la capturadora. Arriba verás cuántas imágenes son distintas: si son unas 60 con el dron moviéndose, es fluidez real; si son 30, repite imágenes.</p>
+    {/if}
   </section>
 
   <section>

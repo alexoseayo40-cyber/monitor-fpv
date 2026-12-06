@@ -6,7 +6,8 @@
   import Icon from './ui/Icon.svelte';
   import { loadPrefs, savePrefs, DEFAULTS } from './lib/prefs.js';
   import {
-    supported, listCameras, pickDefault, openCamera, stopStream, describeError, createSignalProbe
+    supported, listCameras, pickDefault, openCamera, stopStream, describeError, createSignalProbe,
+    createRepeatProbe
   } from './lib/camera.js';
   import { recordingSupported, startRecording, stopRecording, snapshot } from './lib/recorder.js';
   import { createReplay } from './lib/replay.js';
@@ -21,6 +22,7 @@
   let video = $state(null);
   let size = $state('');
   let fps = $state(0);
+  let distinct = $state(null); // new pictures per second, measured while «Forzar 60 fps» is on
   let signal = $state(null);
   let recorder = $state(null);
   let recSeconds = $state(null);
@@ -43,7 +45,7 @@
 
   // Re-open the stream when the source settings change (only once it has been started).
   let openedKey = '';
-  const sourceKey = () => `${prefs.deviceId}|${prefs.resolution}|${prefs.audio}`;
+  const sourceKey = () => `${prefs.deviceId}|${prefs.resolution}|${prefs.audio}|${prefs.force60}`;
   $effect(() => {
     const key = sourceKey();
     untrack(() => {
@@ -165,7 +167,7 @@
       return;
     }
     const seq = ++openSeq;
-    const want = { deviceId: prefs.deviceId, resolution: prefs.resolution, audio: prefs.audio };
+    const want = { deviceId: prefs.deviceId, resolution: prefs.resolution, audio: prefs.audio, force60: prefs.force60 };
     stopRec();
     stopStream(stream);
     stream = null;
@@ -189,7 +191,7 @@
       await refreshCameras();
       if (seq !== openSeq) return;
       if (!prefs.deviceId && st.deviceId) prefs.deviceId = st.deviceId;
-      openedKey = `${st.deviceId || want.deviceId}|${want.resolution}|${want.audio}`;
+      openedKey = `${st.deviceId || want.deviceId}|${want.resolution}|${want.audio}|${want.force60}`;
       // Settings changed while opening, or a better device was found: open again.
       if (sourceKey() !== openedKey) return start();
       status = 'live';
@@ -270,13 +272,18 @@
   }
 
   // Frame counter (requestVideoFrameCallback where available).
+  // With «Forzar 60 fps» it also counts how many frames are really new pictures.
   let frames = 0;
+  let fresh = 0;
   $effect(() => {
     const v = video;
+    const measure = prefs.force60;
     if (!v || !('requestVideoFrameCallback' in v)) return;
+    const isNew = measure ? createRepeatProbe() : null;
     let id;
     const tick = () => {
       frames++;
+      if (isNew?.(v)) fresh++;
       id = v.requestVideoFrameCallback(tick);
     };
     id = v.requestVideoFrameCallback(tick);
@@ -300,7 +307,9 @@
 
     const timer = setInterval(() => {
       fps = frames;
+      distinct = prefs.force60 && status === 'live' ? fresh : null;
       frames = 0;
+      fresh = 0;
       if (recSeconds !== null) recSeconds++;
       if (stream && video?.videoWidth) size = `${video.videoWidth}×${video.videoHeight}`;
       replaySeconds = replay?.available() ?? 0;
@@ -351,7 +360,7 @@
   {#if notice}<div class="notice" role="status">{notice}</div>{/if}
 
   <div class="overlay" class:hidden={!chromeVisible}>
-    <StatusBar {status} {size} {fps} {recSeconds} {signal}
+    <StatusBar {status} {size} {fps} {distinct} {recSeconds} {signal}
       flightSeconds={prefs.flightTimer ? flightSeconds : null} />
     <div class="actions">
       {#if status === 'live'}

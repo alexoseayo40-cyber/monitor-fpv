@@ -5,6 +5,7 @@ export const DEFAULTS = {
   deviceId: '',
   resolution: 'auto', // 'auto' | '720x576' | '720x480' | '640x480'
   audio: false,
+  force60: false, // demand the grabber's 60 fps mode (test: real fields or repeated frames)
   aspect: '4:3', // '4:3' | '16:9'
   fit: 'contain', // 'contain' | 'cover' | 'fill'
   goggles: false,

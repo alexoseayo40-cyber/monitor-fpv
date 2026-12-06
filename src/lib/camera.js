@@ -28,16 +28,23 @@ export function pickDefault(cams, savedId) {
   return (cams.find((c) => GRABBER.test(c.label)) || cams[0])?.id || '';
 }
 
-export async function openCamera({ deviceId, resolution, audio }) {
-  const res = RESOLUTIONS[resolution];
+export async function openCamera({ deviceId, resolution, audio, force60 }) {
+  const res = RESOLUTIONS[resolution] || (force60 ? RESOLUTIONS['640x480'] : null);
   const video = {
-    frameRate: { ideal: 60 }, // the device gives its best: analog grabbers 25/30, some webcams 60
+    // The device gives its best: analog grabbers 25/30, some webcams 60. "Force 60" demands the
+    // grabber's 60 fps mode, which some chips fill with one field per frame (real 50/60 motion).
+    frameRate: force60 ? { min: 50, ideal: 60 } : { ideal: 60 },
     ...(deviceId ? { deviceId: { exact: deviceId } } : {}),
     ...(res ? { width: { ideal: res.width }, height: { ideal: res.height } } : {})
   };
   try {
     return await navigator.mediaDevices.getUserMedia({ video, audio: !!audio });
   } catch (e) {
+    if (force60 && e.name === 'OverconstrainedError') {
+      const err = new Error('La capturadora no ofrece 60 fps a esta resolución. Desactiva «Forzar 60 fps» o prueba 640 × 480.');
+      err.name = 'Force60Error';
+      throw err;
+    }
     // The grabber may have no audio interface: retry with video only.
     if (audio && (e.name === 'NotFoundError' || e.name === 'OverconstrainedError')) {
       return navigator.mediaDevices.getUserMedia({ video, audio: false });
@@ -63,6 +70,25 @@ export function describeError(e) {
     default:
       return e?.message || 'No se pudo abrir la capturadora.';
   }
+}
+
+// Tells real new pictures from repeated ones: compares a small copy of each frame with the last.
+// A repeated frame from the grabber is a copy, so (almost) no pixel changes; analog noise alone
+// changes some.
+export function createRepeatProbe() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 64;
+  canvas.height = 48;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  let prev = null;
+  return (video) => {
+    ctx.drawImage(video, 0, 0, 64, 48);
+    const d = ctx.getImageData(0, 0, 64, 48).data;
+    let changed = 0;
+    if (prev) for (let i = 1; i < d.length; i += 4) if (Math.abs(d[i] - prev[i]) > 3) changed++;
+    prev = d;
+    return changed >= 3; // true = a new picture
+  };
 }
 
 // "No signal" check: grabbers show a flat blue or black frame without an AV signal.
