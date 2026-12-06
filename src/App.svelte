@@ -10,7 +10,6 @@
   } from './lib/camera.js';
   import { recordingSupported, startRecording, stopRecording, snapshot } from './lib/recorder.js';
   import { createReplay } from './lib/replay.js';
-  import { deinterlaceSupported } from './lib/deinterlace.js';
 
   let prefs = $state(loadPrefs());
   let cameras = $state([]);
@@ -35,7 +34,6 @@
 
   const canRecord = recordingSupported();
   const canPip = typeof document !== 'undefined' && !!document.pictureInPictureEnabled;
-  const canDeinterlace = deinterlaceSupported();
   const probe = createSignalProbe();
   let wakeLock = null;
   let openSeq = 0;
@@ -89,17 +87,27 @@
     noticeTimer = setTimeout(() => (notice = ''), 2500);
   }
 
-  // Last good picture, refreshed while the signal is fine.
-  const lastGood = document.createElement('canvas');
-  let lastGoodAt = null;
+  // Last good pictures: a short ring, refreshed every check while the picture is clean.
+  // The frozen frame is the oldest one (~0.75 s before the last clean read), so the frames
+  // where the picture is already breaking up are skipped.
+  const RING = 4;
+  const ring = Array.from({ length: RING }, () => ({ canvas: document.createElement('canvas'), at: null }));
+  let ringNext = 0;
   function keepFrame() {
     if (!video?.videoWidth) return;
-    if (lastGood.width !== video.videoWidth || lastGood.height !== video.videoHeight) {
-      lastGood.width = video.videoWidth;
-      lastGood.height = video.videoHeight;
+    const slot = ring[ringNext];
+    if (slot.canvas.width !== video.videoWidth || slot.canvas.height !== video.videoHeight) {
+      slot.canvas.width = video.videoWidth;
+      slot.canvas.height = video.videoHeight;
     }
-    lastGood.getContext('2d').drawImage(video, 0, 0);
-    lastGoodAt = new Date();
+    slot.canvas.getContext('2d').drawImage(video, 0, 0);
+    slot.at = new Date();
+    ringNext = (ringNext + 1) % RING;
+  }
+  function frozenSlot() {
+    // Until the ring has filled up once, slot 0 is the oldest.
+    const oldest = ring[ringNext].at ? ring[ringNext] : ring[0];
+    return oldest.at ? oldest : null;
   }
 
   // Signal state with a little hysteresis: 2 bad reads (0.5 s) to call it lost.
@@ -110,21 +118,21 @@
     if (status !== 'live') {
       signal = null;
     } else {
-      const ok = probe(video);
-      if (ok === true) {
+      const read = probe(video);
+      if (read === 'good' || read === 'noise') {
         badReads = 0;
         signal = true;
-        keepFrame();
-      } else if (ok === false && ++badReads >= 2) {
+        if (read === 'good') keepFrame();
+      } else if (read === 'none' && ++badReads >= 2) {
         signal = false;
       }
     }
     const gone = status === 'lost' || (status === 'live' && signal === false);
-    const show = gone && prefs.freezeOnLoss && lastGoodAt;
-    if (show && !frozen) {
-      frozen = lastGood;
-      frozenAt = lastGoodAt.toLocaleTimeString('es-ES');
-    } else if (!show && frozen) {
+    const slot = gone && prefs.freezeOnLoss ? frozenSlot() : null;
+    if (slot && !frozen) {
+      frozen = slot.canvas;
+      frozenAt = slot.at.toLocaleTimeString('es-ES');
+    } else if (!slot && frozen) {
       frozen = null;
     }
     // Flight timer: runs while there is a picture; a gap over 5 s starts a new flight.
@@ -315,7 +323,7 @@
 <svelte:window onkeydown={onKey} onpointermove={poke} onpointerdown={poke} />
 
 <main class:hide-cursor={!chromeVisible}>
-  <VideoStage {stream} {prefs} {frozen} deinterlace={prefs.deinterlace && canDeinterlace}
+  <VideoStage {stream} {prefs} {frozen}
     onvideo={(v) => (video = v)} />
 
   {#if status !== 'live'}
@@ -376,7 +384,6 @@
       onsnapshot={() => snapshot(video)}
       onclose={() => (panelOpen = false)}
       onreset={resetPrefs}
-      {canDeinterlace}
       {replaySeconds}
       onreplay={replay ? saveReplay : null}
     />

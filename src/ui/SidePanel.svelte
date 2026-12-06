@@ -3,7 +3,7 @@
   import Icon from './Icon.svelte';
 
   let { prefs = $bindable(), cameras, live, recording, canRecord, onrefresh, onrecord, onsnapshot, onclose, onreset,
-    canDeinterlace = false, replaySeconds = 0, onreplay = null } = $props();
+    replaySeconds = 0, onreplay = null } = $props();
 </script>
 
 <aside class="panel" aria-label="Ajustes">
@@ -83,20 +83,6 @@
       <p class="hint">Guarda siempre entre 30 y 60 s de lo último recibido. Usa algo más de CPU.</p>
     {/if}
   </section>
-
-  {#if canDeinterlace}
-    <section>
-      <h3>Experimental</h3>
-      <label class="check"><input type="checkbox" bind:checked={prefs.deinterlace} /> 50/60 imágenes por segundo (separar campos)</label>
-      {#if prefs.deinterlace}
-        <div class="seg" role="group" aria-label="Orden de campos">
-          <button aria-pressed={prefs.fieldOrder === 'top'} onclick={() => (prefs.fieldOrder = 'top')}>Superior primero</button>
-          <button aria-pressed={prefs.fieldOrder === 'bottom'} onclick={() => (prefs.fieldOrder = 'bottom')}>Inferior primero</button>
-        </div>
-        <p class="hint">Para capturadoras analógicas. Si el movimiento tiembla, cambia el orden. No se usa en modo gafas.</p>
-      {/if}
-    </section>
-  {/if}
 
   <section>
     <h3>Atajos</h3>

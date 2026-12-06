@@ -67,6 +67,8 @@ export function describeError(e) {
 
 // "No signal" check: grabbers show a flat blue or black frame without an AV signal.
 // Samples a tiny copy of the frame and looks at how much the pixels vary.
+// Returns null (no frame yet), 'none' (flat frame: no signal), 'noise' (picture without colour:
+// analog static, the receiver hears no video) or 'good' (a real colour picture).
 export function createSignalProbe() {
   const canvas = document.createElement('canvas');
   canvas.width = 32;
@@ -78,14 +80,19 @@ export function createSignalProbe() {
     const d = ctx.getImageData(0, 0, 32, 24).data;
     let sum = 0;
     let sum2 = 0;
+    let chroma = 0;
     const n = d.length / 4;
     for (let i = 0; i < d.length; i += 4) {
-      const y = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+      const r = d[i], g = d[i + 1], b = d[i + 2];
+      const y = 0.299 * r + 0.587 * g + 0.114 * b;
       sum += y;
       sum2 += y * y;
+      chroma += Math.max(r, g, b) - Math.min(r, g, b);
     }
     const mean = sum / n;
     const variance = sum2 / n - mean * mean;
-    return variance > 12; // true = picture has content
+    if (variance <= 12) return 'none';
+    // Analog static is black and white; real FPV video measured 19+ (median ~58) on this scale.
+    return chroma / n < 10 ? 'noise' : 'good';
   };
 }

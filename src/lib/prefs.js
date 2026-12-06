@@ -16,9 +16,7 @@ export const DEFAULTS = {
   noSignalAlert: true,
   freezeOnLoss: true, // keep the last good picture on screen when the signal goes
   replay: true, // instant replay buffer (one extra video encoder)
-  flightTimer: true,
-  deinterlace: false, // experimental: 50/60 fields per second
-  fieldOrder: 'top' // 'top' | 'bottom'
+  flightTimer: true
 };
 
 export function loadPrefs() {
