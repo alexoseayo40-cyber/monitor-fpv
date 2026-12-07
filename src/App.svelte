@@ -11,6 +11,7 @@
   } from './lib/camera.js';
   import { recordingSupported, startRecording, stopRecording, snapshot } from './lib/recorder.js';
   import { createReplay } from './lib/replay.js';
+  import { unlock, alertSignal } from './lib/alerts.js';
 
   let prefs = $state(loadPrefs());
   let cameras = $state([]);
@@ -24,6 +25,7 @@
   let fps = $state(0);
   let distinct = $state(null); // new pictures per second, measured while «Forzar 60 fps» is on
   let signal = $state(null);
+  let quality = $state(null);
   let recorder = $state(null);
   let recSeconds = $state(null);
   let fullscreen = $state(false);
@@ -117,8 +119,10 @@
   let flightStart = null;
   let lostAt = null;
   function checkSignal() {
+    const before = signal;
     if (status !== 'live') {
       signal = null;
+      quality = null;
     } else {
       const read = probe(video);
       if (read === 'good' || read === 'noise') {
@@ -128,6 +132,11 @@
       } else if (read === 'none' && ++badReads >= 2) {
         signal = false;
       }
+      quality = probe.quality;
+    }
+    // Only alert on a real change between picture and no picture (not when connecting).
+    if ((before === true && signal === false) || (before === false && signal === true)) {
+      alertSignal(signal === false, { sound: prefs.lossSound, vibrate: prefs.lossVibrate });
     }
     const gone = status === 'lost' || (status === 'live' && signal === false);
     const slot = gone && prefs.freezeOnLoss ? frozenSlot() : null;
@@ -161,6 +170,7 @@
   }
 
   async function start() {
+    unlock();
     if (!supported()) {
       status = 'error';
       error = 'Este navegador no permite usar cámaras. Usa Chrome o Edge con HTTPS.';
@@ -360,6 +370,7 @@
 
   <div class="overlay" class:hidden={!chromeVisible}>
     <StatusBar {status} {size} {fps} {distinct} {recSeconds} {signal}
+      quality={prefs.qualityMeter ? quality : null}
       flightSeconds={prefs.flightTimer ? flightSeconds : null} />
     <div class="actions">
       {#if status === 'live'}

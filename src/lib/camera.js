@@ -107,30 +107,58 @@ export function createRepeatProbe() {
 // Samples a tiny copy of the frame and looks at how much the pixels vary.
 // Returns null (no frame yet), 'none' (flat frame: no signal), 'noise' (picture without colour:
 // analog static, the receiver hears no video) or 'good' (a real colour picture).
+// probe.quality is an estimate of the picture quality, 0-100 (null without a picture), for aiming
+// the antenna: weak analog video loses colour and fills with fine grain (pixel-to-pixel jumps).
 export function createSignalProbe() {
+  const W = 64;
+  const H = 48;
   const canvas = document.createElement('canvas');
-  canvas.width = 32;
-  canvas.height = 24;
+  canvas.width = W;
+  canvas.height = H;
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
-  return (video) => {
-    if (!video || video.readyState < 2 || !video.videoWidth) return null;
-    ctx.drawImage(video, 0, 0, 32, 24);
-    const d = ctx.getImageData(0, 0, 32, 24).data;
+  const clamp01 = (x) => Math.min(1, Math.max(0, x));
+  let smooth = null;
+  const probe = (video) => {
+    if (!video || video.readyState < 2 || !video.videoWidth) {
+      probe.quality = smooth = null;
+      return null;
+    }
+    ctx.drawImage(video, 0, 0, W, H);
+    const d = ctx.getImageData(0, 0, W, H).data;
     let sum = 0;
     let sum2 = 0;
     let chroma = 0;
+    let grain = 0;
+    let prevY = 0;
     const n = d.length / 4;
-    for (let i = 0; i < d.length; i += 4) {
+    for (let i = 0, px = 0; i < d.length; i += 4, px++) {
       const r = d[i], g = d[i + 1], b = d[i + 2];
       const y = 0.299 * r + 0.587 * g + 0.114 * b;
       sum += y;
       sum2 += y * y;
       chroma += Math.max(r, g, b) - Math.min(r, g, b);
+      if (px % W) grain += Math.abs(y - prevY);
+      prevY = y;
     }
     const mean = sum / n;
     const variance = sum2 / n - mean * mean;
-    if (variance <= 12) return 'none';
-    // Analog static is black and white; real FPV video measured 19+ (median ~58) on this scale.
-    return chroma / n < 10 ? 'noise' : 'good';
+    chroma /= n;
+    grain /= n - H;
+    let read;
+    let q;
+    if (variance <= 12) {
+      read = 'none';
+      q = 0;
+    } else {
+      // Analog static is black and white; real FPV video measured 19+ (median ~58) on this scale.
+      read = chroma < 10 ? 'noise' : 'good';
+      // Colour: 10 or less = none, 35+ = full. Grain: up to 12 is a clean picture, 40+ is static.
+      q = 100 * clamp01((chroma - 10) / 25) * clamp01(1 - (grain - 12) / 28);
+    }
+    smooth = smooth === null ? q : smooth * 0.8 + q * 0.2;
+    probe.quality = Math.round(smooth);
+    return read;
   };
+  probe.quality = null;
+  return probe;
 }

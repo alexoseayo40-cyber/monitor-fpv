@@ -1,10 +1,12 @@
 // Recording (MediaRecorder) and snapshots, saved as downloads (in the Android app, by the app).
 import { isNative, saveNative } from './native.js';
 
+// MP4 first: it opens in any phone, editor or video player. WebM where the browser can't (Firefox).
 const AV_TYPES = [
+  'video/mp4;codecs=avc1,mp4a.40.2',
+  'video/mp4;codecs=avc1,opus',
   'video/webm;codecs=vp9,opus',
-  'video/webm;codecs=vp8,opus',
-  'video/mp4;codecs=avc1,mp4a.40.2'
+  'video/webm;codecs=vp8,opus'
 ];
 
 const TYPES = [
