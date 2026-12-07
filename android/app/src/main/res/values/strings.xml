@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Monitor FPV</string>
+    <string name="title_activity_main">Monitor FPV</string>
+    <string name="package_name">io.github.alexoseayo40.monitorfpv</string>
+    <string name="custom_url_scheme">io.github.alexoseayo40.monitorfpv</string>
+</resources>

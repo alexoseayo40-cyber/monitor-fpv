@@ -1,4 +1,5 @@
-// Recording (MediaRecorder) and snapshots, saved as downloads.
+// Recording (MediaRecorder) and snapshots, saved as downloads (in the Android app, by the app).
+import { isNative, saveNative } from './native.js';
 
 const AV_TYPES = [
   'video/webm;codecs=vp9,opus',
@@ -30,6 +31,10 @@ export function stamp() {
 }
 
 export function download(blob, name) {
+  if (isNative) {
+    saveNative(blob, name).catch(() => {});
+    return;
+  }
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;

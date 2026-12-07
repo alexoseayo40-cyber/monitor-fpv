@@ -1,6 +1,7 @@
 <script>
   // All settings in one collapsible panel.
   import Icon from './Icon.svelte';
+  import { isNative } from '../lib/native.js';
 
   let { prefs = $bindable(), cameras, live, recording, canRecord, onrefresh, onrecord, onsnapshot, onclose, onreset,
     replaySeconds = 0, onreplay = null } = $props();
@@ -24,19 +25,22 @@
         <button class="icon" onclick={onrefresh} aria-label="Buscar capturadoras"><Icon name="refresh" /></button>
       </div>
     </label>
-    <label>
-      <span>Resolución</span>
-      <select bind:value={prefs.resolution}>
-        <option value="auto">Automática</option>
-        <option value="720x576">720 × 576 (PAL)</option>
-        <option value="720x480">720 × 480 (NTSC)</option>
-        <option value="640x480">640 × 480</option>
-      </select>
-    </label>
-    <label class="check"><input type="checkbox" bind:checked={prefs.audio} /> Audio de la capturadora</label>
-    <label class="check"><input type="checkbox" bind:checked={prefs.force60} /> Forzar 60 fps (prueba)</label>
-    {#if prefs.force60}
-      <p class="hint">Pide el modo de 60 fps de la capturadora. Arriba verás cuántas imágenes son distintas: si son unas 60 con el dron moviéndose, es fluidez real; si son 30, repite imágenes.</p>
+    <!-- The Android app uses the card's own mode: these only apply in the browser. -->
+    {#if !isNative}
+      <label>
+        <span>Resolución</span>
+        <select bind:value={prefs.resolution}>
+          <option value="auto">Automática</option>
+          <option value="720x576">720 × 576 (PAL)</option>
+          <option value="720x480">720 × 480 (NTSC)</option>
+          <option value="640x480">640 × 480</option>
+        </select>
+      </label>
+      <label class="check"><input type="checkbox" bind:checked={prefs.audio} /> Audio de la capturadora</label>
+      <label class="check"><input type="checkbox" bind:checked={prefs.force60} /> Forzar 60 fps (prueba)</label>
+      {#if prefs.force60}
+        <p class="hint">Pide el modo de 60 fps de la capturadora. Arriba verás cuántas imágenes son distintas: si son unas 60 con el dron moviéndose, es fluidez real; si son 30, repite imágenes.</p>
+      {/if}
     {/if}
   </section>
 

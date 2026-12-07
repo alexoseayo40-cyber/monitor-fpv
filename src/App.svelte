@@ -7,7 +7,7 @@
   import { loadPrefs, savePrefs, DEFAULTS } from './lib/prefs.js';
   import {
     supported, listCameras, pickDefault, openCamera, stopStream, describeError, createSignalProbe,
-    createRepeatProbe
+    createRepeatProbe, watchDevices
   } from './lib/camera.js';
   import { recordingSupported, startRecording, stopRecording, snapshot } from './lib/recorder.js';
   import { createReplay } from './lib/replay.js';
@@ -292,13 +292,12 @@
 
   onMount(() => {
     refreshCameras();
-    const md = navigator.mediaDevices;
     const onDevices = async () => {
       await refreshCameras();
       // Plugged back in: pick it up again by itself.
       if (status === 'lost' && cameras.some((c) => c.id === prefs.deviceId)) start();
     };
-    md?.addEventListener?.('devicechange', onDevices);
+    const unwatch = watchDevices(onDevices);
 
     const onFs = () => (fullscreen = !!document.fullscreenElement);
     document.addEventListener('fullscreenchange', onFs);
@@ -318,7 +317,7 @@
 
     poke();
     return () => {
-      md?.removeEventListener?.('devicechange', onDevices);
+      unwatch();
       document.removeEventListener('fullscreenchange', onFs);
       document.removeEventListener('visibilitychange', onVis);
       clearInterval(timer);

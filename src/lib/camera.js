@@ -1,5 +1,7 @@
 // UVC capture devices through the browser's camera API (getUserMedia).
 // A USB AV grabber (e.g. MacroSilicon MS2106, "AV TO USB2.0") shows up as an ordinary webcam.
+// In the Android app the native plugin reads the grabber instead (see native.js).
+import { isNative, listNativeCameras, openNativeCamera, watchNativeDevices } from './native.js';
 
 export const RESOLUTIONS = {
   auto: null,
@@ -9,11 +11,12 @@ export const RESOLUTIONS = {
 };
 
 export function supported() {
-  return !!navigator.mediaDevices?.getUserMedia;
+  return isNative || !!navigator.mediaDevices?.getUserMedia;
 }
 
 // Labels are empty until the user has granted camera access once.
 export async function listCameras() {
+  if (isNative) return listNativeCameras();
   const all = await navigator.mediaDevices.enumerateDevices();
   return all
     .filter((d) => d.kind === 'videoinput')
@@ -28,7 +31,16 @@ export function pickDefault(cams, savedId) {
   return (cams.find((c) => GRABBER.test(c.label)) || cams[0])?.id || '';
 }
 
+// Calls cb when capture devices are plugged in or out. Returns an unsubscribe function.
+export function watchDevices(cb) {
+  if (isNative) return watchNativeDevices(cb);
+  const md = navigator.mediaDevices;
+  md?.addEventListener?.('devicechange', cb);
+  return () => md?.removeEventListener?.('devicechange', cb);
+}
+
 export async function openCamera({ deviceId, resolution, audio, force60 }) {
+  if (isNative) return openNativeCamera(deviceId); // the card's own mode (640x480 MJPEG, 30 fps)
   const res = RESOLUTIONS[resolution] || (force60 ? RESOLUTIONS['640x480'] : null);
   const video = {
     // The device gives its best: analog grabbers 25/30, some webcams 60. "Force 60" demands the

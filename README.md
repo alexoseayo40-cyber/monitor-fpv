@@ -3,7 +3,9 @@
 Monitor web para vídeo FPV analógico de 5,8 GHz. Conecta una capturadora USB a la salida AV de tus gafas o
 de un receptor y mira el vídeo en el navegador del ordenador, la tablet o el móvil. Funciona con USB 2.0.
 
-**App:** https://alexoseayo40-cyber.github.io/monitor-fpv/
+**App web:** https://alexoseayo40-cyber.github.io/monitor-fpv/
+
+**App Android (APK):** https://github.com/alexoseayo40-cyber/monitor-fpv/releases/latest/download/monitor-fpv.apk
 
 ## Qué necesitas
 
@@ -29,7 +31,6 @@ de un receptor y mira el vídeo en el navegador del ordenador, la tablet o el m�
 - **Repetición instantánea**: guarda en cualquier momento los últimos 30–60 s sin haber pulsado grabar.
 - **Imagen flotante** (picture-in-picture) encima de otras apps.
 - **Cronómetro de vuelo**: arranca con la señal; un corte de más de 5 s empieza un vuelo nuevo.
-- Experimental: **50/60 imágenes por segundo** separando los campos del vídeo entrelazado.
 - Reconexión automática al volver a enchufar la capturadora y pantalla siempre encendida.
 - Funciona sin conexión y se puede instalar como app desde el navegador.
 
@@ -40,8 +41,9 @@ Atajos: `M` menú · `F` pantalla completa · `R` grabar · `S` captura · `B` g
 | Plataforma | Estado |
 |---|---|
 | Chrome / Edge / Firefox en Windows, Linux y macOS | Funciona |
-| Chrome en Android | Solo si el móvil admite cámaras USB externas. Soporte propio por WebUSB: en desarrollo |
-| iPhone / iPad | No (iOS no admite capturadoras USB en el navegador) |
+| Android | Con la **app Android** (el navegador de Android no ve las capturadoras USB) |
+| iPad con USB-C (iPadOS 17+) en Safari | Debería funcionar (sin probar) |
+| iPhone | No (Apple no admite cámaras USB externas en el iPhone) |
 
 ## Desarrollo
 
@@ -51,7 +53,14 @@ npm run dev      # servidor local
 npm run build    # genera dist/
 ```
 
-Cada cambio en `main` se publica solo en GitHub Pages (`.github/workflows/deploy.yml`).
+Cada cambio en `main` se publica solo en GitHub Pages (`.github/workflows/deploy.yml`) y genera el APK de
+Android en Releases (`.github/workflows/android.yml`).
+
+La app Android ([Capacitor](https://capacitorjs.com)) lleva dentro la misma web. Como el navegador de Android
+no ve las capturadoras USB, un módulo nativo (`android/app/src/main/java/.../UvcPlugin.java`) las lee con
+[UVCAndroid](https://github.com/shiyinghan/UVCAndroid) y pasa las imágenes a la web (`src/lib/native.js`).
+El APK va firmado con una clave de depuración incluida en el repositorio para que cada versión se instale
+encima de la anterior.
 
 ## Créditos
 
