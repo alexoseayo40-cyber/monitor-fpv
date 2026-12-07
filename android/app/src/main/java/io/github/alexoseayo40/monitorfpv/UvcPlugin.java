@@ -35,6 +35,7 @@ import com.serenegiant.usb.UVCCamera;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.ByteBuffer;
 
@@ -52,6 +53,11 @@ public class UvcPlugin extends Plugin {
 
     private ICameraHelper helper;
     private final FrameServer server = new FrameServer();
+    private final ShareServer share = new ShareServer(count -> {
+        JSObject ev = new JSObject();
+        ev.put("count", count);
+        notifyListeners("viewers", ev);
+    });
     private UsbDevice current;
     private PluginCall pendingOpen;
     private int width;
@@ -70,6 +76,7 @@ public class UvcPlugin extends Plugin {
         if (helper != null) helper.release();
         helper = null;
         server.stop();
+        share.stop();
     }
 
     // ---- devices ----
@@ -199,7 +206,9 @@ public class UvcPlugin extends Plugin {
             frame.get(nv21, 0, need);
             jpeg.reset();
             new YuvImage(nv21, ImageFormat.NV21, w, h, null).compressToJpeg(new Rect(0, 0, w, h), 85, jpeg);
-            server.publish(jpeg.toByteArray());
+            byte[] out = jpeg.toByteArray();
+            server.publish(out);
+            share.publish(out);
         }
     };
 
@@ -279,6 +288,33 @@ public class UvcPlugin extends Plugin {
     };
 
     // ---- saving files (recordings, snapshots): the web view can't do downloads ----
+
+    // ---- sharing with other phones on the same wifi / hotspot ----
+
+    @PluginMethod
+    public void shareStart(PluginCall call) {
+        int port;
+        try {
+            port = share.start();
+        } catch (IOException e) {
+            call.reject("No se pudo abrir el servidor para compartir: " + e.getMessage(), "ShareError");
+            return;
+        }
+        JSArray urls = new JSArray();
+        for (String ip : ShareServer.addresses()) {
+            urls.put("http://" + ip + (port == 80 ? "" : ":" + port) + "/?k=" + share.key());
+        }
+        JSObject ret = new JSObject();
+        ret.put("urls", urls);
+        ret.put("port", port);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void shareStop(PluginCall call) {
+        share.stop();
+        call.resolve();
+    }
 
     @PluginMethod
     public void save(PluginCall call) {

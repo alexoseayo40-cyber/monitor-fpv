@@ -30,6 +30,9 @@ de un receptor y mira el vídeo en el navegador del ordenador, la tablet o el m�
 - Aviso de **sin señal** que deja congelada la última imagen buena con su hora, para encontrar el dron.
 - **Repetición instantánea**: guarda en cualquier momento los últimos 30–60 s sin haber pulsado grabar.
 - **Imagen flotante** (picture-in-picture) encima de otras apps.
+- **Compartir por wifi** (app Android): otros móviles conectados a tu wifi o a tu punto de acceso escanean un QR
+  y ven el vídeo en su navegador, sin internet (hasta 6 a la vez).
+- **Aviso sonoro y vibración** al perder o recuperar la señal, y medidor de calidad de imagen.
 - **Cronómetro de vuelo**: arranca con la señal; un corte de más de 5 s empieza un vuelo nuevo.
 - Reconexión automática al volver a enchufar la capturadora y pantalla siempre encendida.
 - Funciona sin conexión y se puede instalar como app desde el navegador.

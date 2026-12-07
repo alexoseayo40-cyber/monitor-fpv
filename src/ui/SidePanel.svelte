@@ -2,6 +2,7 @@
   // All settings in one collapsible panel.
   import Icon from './Icon.svelte';
   import { isNative } from '../lib/native.js';
+  import SharePanel from './SharePanel.svelte';
 
   let { prefs = $bindable(), cameras, live, recording, canRecord, onrefresh, onrecord, onsnapshot, onclose, onreset,
     replaySeconds = 0, onreplay = null } = $props();
@@ -94,6 +95,8 @@
       <p class="hint">Guarda siempre entre 30 y 60 s de lo último recibido. Usa algo más de CPU.</p>
     {/if}
   </section>
+
+  {#if isNative}<SharePanel />{/if}
 
   <section>
     <h3>Atajos</h3>
