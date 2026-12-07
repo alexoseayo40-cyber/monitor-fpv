@@ -1,4 +1,5 @@
 <script>
+  import { share } from '../lib/share.svelte.js';
   // Small readout over the picture: link state, resolution, fps, recording time, signal.
   let { status, size, fps, distinct = null, recSeconds, signal, quality = null, flightSeconds = null } = $props();
 
@@ -18,6 +19,7 @@
       </span>
     {/if}
   {/if}
+  {#if share.on}<span class="chip" title="Personas viendo por wifi">📡 {share.viewers}</span>{/if}
   {#if flightSeconds !== null}<span class="chip">⏱ {clock(flightSeconds)}</span>{/if}
   {#if recSeconds !== null}<span class="chip rec"><i class="dot rec"></i>REC {clock(recSeconds)}</span>{/if}
 </div>
