@@ -56,6 +56,9 @@
       <button aria-pressed={prefs.fit === 'fill'} onclick={() => (prefs.fit = 'fill')}>Estirar</button>
     </div>
     <label class="check"><input type="checkbox" bind:checked={prefs.noSignalAlert} /> Avisar si no hay señal</label>
+    <label class="check"><input type="checkbox" bind:checked={prefs.lossSound} /> Pitido al perder o recuperar la señal</label>
+    <label class="check"><input type="checkbox" bind:checked={prefs.lossVibrate} /> Vibrar al perder o recuperar la señal</label>
+    <label class="check"><input type="checkbox" bind:checked={prefs.qualityMeter} /> Medidor de calidad de imagen (para orientar la antena)</label>
     <label class="check"><input type="checkbox" bind:checked={prefs.freezeOnLoss} /> Congelar la última imagen al perder la señal</label>
     <label class="check"><input type="checkbox" bind:checked={prefs.flightTimer} /> Cronómetro de vuelo</label>
   </section>

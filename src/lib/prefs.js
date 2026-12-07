@@ -15,6 +15,9 @@ export const DEFAULTS = {
   contrast: 100,
   saturation: 100,
   noSignalAlert: true,
+  lossSound: true, // beep when the signal goes (and a short one when it comes back)
+  lossVibrate: true,
+  qualityMeter: true, // picture quality estimate, to aim the antenna
   freezeOnLoss: true, // keep the last good picture on screen when the signal goes
   replay: true, // instant replay buffer (one extra video encoder)
   flightTimer: true
